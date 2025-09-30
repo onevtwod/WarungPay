@@ -1,0 +1,64 @@
+{
+    "expo": {
+        "name": "WarungPay",
+        "slug": "warungpay-mobile",
+        "version": "1.0.0",
+        "orientation": "portrait",
+        "icon": "./assets/icon.png",
+        "userInterfaceStyle": "light",
+        "splash": {
+            "image": "./assets/splash.png",
+            "resizeMode": "contain",
+            "backgroundColor": "#2563EB"
+        },
+        "assetBundlePatterns": [
+            "**/*"
+        ],
+        "ios": {
+            "supportsTablet": true,
+            "bundleIdentifier": "com.warungpay.mobile",
+            "buildNumber": "1.0.0",
+            "infoPlist": {
+                "NSCameraUsageDescription": "This app uses the camera to scan QR codes for payments.",
+                "NSFaceIDUsageDescription": "This app uses Face ID for secure authentication."
+            }
+        },
+        "android": {
+            "adaptiveIcon": {
+                "foregroundImage": "./assets/adaptive-icon.png",
+                "backgroundColor": "#2563EB"
+            },
+            "package": "com.warungpay.mobile",
+            "versionCode": 1,
+            "permissions": [
+                "CAMERA",
+                "USE_BIOMETRIC",
+                "USE_FINGERPRINT",
+                "VIBRATE",
+                "INTERNET",
+                "ACCESS_NETWORK_STATE"
+            ]
+        },
+        "web": {
+            "favicon": "./assets/favicon.png"
+        },
+        "plugins": [
+            "expo-camera",
+            "expo-barcode-scanner",
+            "expo-local-authentication",
+            "expo-notifications",
+            [
+                "expo-notifications",
+                {
+                    "icon": "./assets/notification-icon.png",
+                    "color": "#2563EB"
+                }
+            ]
+        ],
+        "extra": {
+            "eas": {
+                "projectId": "your-project-id-here"
+            }
+        }
+    }
+}

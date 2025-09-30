@@ -1,103 +1,232 @@
-import Image from "next/image";
+'use client';
+
+import { useState } from 'react';
+import POSScreen from '@/components/POSScreen';
+import QRCodeScreen from '@/components/QRCodeScreen';
+import HistoryScreen from '@/components/HistoryScreen';
+import OnboardingScreen from '@/components/OnboardingScreen';
+import AnalyticsScreen from '@/components/AnalyticsScreen';
+import CustomerManagementScreen from '@/components/CustomerManagementScreen';
+import InventoryScreen from '@/components/InventoryScreen';
+import BulkOperationsScreen from '@/components/BulkOperationsScreen';
+import SubscriptionScreen from '@/components/SubscriptionScreen';
+import { FeatureGate } from '@/components/FeatureGate';
+import { generateQRCode } from '@/lib/api';
+import { DEMO_MERCHANT_WALLET, generateTransactionReference } from '@/lib/solana';
+import { TransactionService } from '@/lib/supabase';
+
+type Screen = 'onboarding' | 'pos' | 'qr' | 'history' | 'analytics' | 'customers' | 'inventory' | 'bulk' | 'subscription';
 
 export default function Home() {
-  return (
-    <div className="font-sans grid grid-rows-[20px_1fr_20px] items-center justify-items-center min-h-screen p-8 pb-20 gap-16 sm:p-20">
-      <main className="flex flex-col gap-[32px] row-start-2 items-center sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={180}
-          height={38}
-          priority
-        />
-        <ol className="font-mono list-inside list-decimal text-sm/6 text-center sm:text-left">
-          <li className="mb-2 tracking-[-.01em]">
-            Get started by editing{" "}
-            <code className="bg-black/[.05] dark:bg-white/[.06] font-mono font-semibold px-1 py-0.5 rounded">
-              src/app/page.tsx
-            </code>
-            .
-          </li>
-          <li className="tracking-[-.01em]">
-            Save and see your changes instantly.
-          </li>
-        </ol>
+  const [currentScreen, setCurrentScreen] = useState<Screen>('onboarding');
+  const [currentAmount, setCurrentAmount] = useState<number>(0);
+  const [currentUsdcAmount, setCurrentUsdcAmount] = useState<number>(0);
+  const [qrCodeUrl, setQrCodeUrl] = useState<string>('');
+  const [isLoading, setIsLoading] = useState<boolean>(false);
+  const [error, setError] = useState<string>('');
+  const [merchantData, setMerchantData] = useState<any>(null);
 
-        <div className="flex gap-4 items-center flex-col sm:flex-row">
-          <a
-            className="rounded-full border border-solid border-transparent transition-colors flex items-center justify-center bg-foreground text-background gap-2 hover:bg-[#383838] dark:hover:bg-[#ccc] font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 sm:w-auto"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+  const handleGenerateQR = async (amount: number) => {
+    setIsLoading(true);
+    setError('');
+    
+    try {
+      // Generate QR code using the API
+      const qrResponse = await generateQRCode({
+        amount: amount,
+        merchantWallet: DEMO_MERCHANT_WALLET,
+        reference: generateTransactionReference()
+      });
+      
+      setCurrentAmount(qrResponse.myrAmount);
+      setCurrentUsdcAmount(qrResponse.usdcAmount);
+      setQrCodeUrl(qrResponse.qrCodeUrl);
+      setCurrentScreen('qr');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to generate QR code');
+      console.error('QR generation error:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePaymentReceived = async (transactionId: string) => {
+    try {
+      // Save transaction to database
+      await TransactionService.createTransaction({
+        merchant_id: 'demo-merchant-id', // In real app, get from user session
+        transaction_id: transactionId,
+        reference: `wp_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+        myr_amount: currentAmount,
+        usdc_amount: currentUsdcAmount,
+        exchange_rate: currentUsdcAmount / currentAmount,
+        status: 'completed',
+        customer_wallet: null, // Would be provided by payment detection
+        metadata: {
+          payment_method: 'solana_pay',
+          network: 'mainnet'
+        }
+      });
+      
+      console.log('Payment received and saved:', transactionId);
+    } catch (error) {
+      console.error('Error saving transaction:', error);
+    }
+  };
+
+  const handleBackToPOS = () => {
+    setCurrentScreen('pos');
+    setCurrentAmount(0);
+    setCurrentUsdcAmount(0);
+    setQrCodeUrl('');
+  };
+
+  const handleViewHistory = () => {
+    setCurrentScreen('history');
+  };
+
+  const handleBackFromHistory = () => {
+    setCurrentScreen('pos');
+  };
+
+  const handleOnboardingComplete = (merchant: any) => {
+    setMerchantData(merchant);
+    setCurrentScreen('pos');
+  };
+
+  const handleBackToOnboarding = () => {
+    setCurrentScreen('onboarding');
+  };
+
+  const handleViewAnalytics = () => {
+    setCurrentScreen('analytics');
+  };
+
+  const handleViewCustomers = () => {
+    setCurrentScreen('customers');
+  };
+
+  const handleViewInventory = () => {
+    setCurrentScreen('inventory');
+  };
+
+  const handleViewBulkOperations = () => {
+    setCurrentScreen('bulk');
+  };
+
+  const handleViewSubscription = () => {
+    setCurrentScreen('subscription');
+  };
+
+  const renderCurrentScreen = () => {
+    switch (currentScreen) {
+      case 'onboarding':
+        return (
+          <OnboardingScreen
+            onComplete={handleOnboardingComplete}
+            onBack={handleBackToOnboarding}
+          />
+        );
+      case 'pos':
+        return (
+          <POSScreen
+            onGenerateQR={handleGenerateQR}
+            onViewHistory={handleViewHistory}
+            onViewAnalytics={handleViewAnalytics}
+            onViewCustomers={handleViewCustomers}
+            onViewInventory={handleViewInventory}
+            onViewBulkOperations={handleViewBulkOperations}
+            onViewSubscription={handleViewSubscription}
+            isLoading={isLoading}
+            error={error}
+            merchantData={merchantData}
+          />
+        );
+      case 'qr':
+        return (
+          <QRCodeScreen
+            amount={currentAmount}
+            usdcAmount={currentUsdcAmount}
+            qrCodeUrl={qrCodeUrl}
+            onBack={handleBackToPOS}
+            onPaymentReceived={handlePaymentReceived}
+            merchantData={merchantData}
+          />
+        );
+      case 'history':
+        return (
+          <HistoryScreen
+            onBack={handleBackFromHistory}
+            merchantData={merchantData}
+          />
+        );
+      case 'analytics':
+        return (
+          <FeatureGate
+            feature="advanced_analytics"
+            merchantId={merchantData?.id || 'demo'}
+            merchantData={merchantData}
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={20}
-              height={20}
+            <AnalyticsScreen
+              onBack={() => setCurrentScreen('pos')}
+              merchantData={merchantData}
             />
-            Deploy now
-          </a>
-          <a
-            className="rounded-full border border-solid border-black/[.08] dark:border-white/[.145] transition-colors flex items-center justify-center hover:bg-[#f2f2f2] dark:hover:bg-[#1a1a1a] hover:border-transparent font-medium text-sm sm:text-base h-10 sm:h-12 px-4 sm:px-5 w-full sm:w-auto md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+          </FeatureGate>
+        );
+      case 'customers':
+        return (
+          <FeatureGate
+            feature="customer_management"
+            merchantId={merchantData?.id || 'demo'}
+            merchantData={merchantData}
           >
-            Read our docs
-          </a>
-        </div>
-      </main>
-      <footer className="row-start-3 flex gap-[24px] flex-wrap items-center justify-center">
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/file.svg"
-            alt="File icon"
-            width={16}
-            height={16}
+            <CustomerManagementScreen
+              onBack={() => setCurrentScreen('pos')}
+              merchantData={merchantData}
+            />
+          </FeatureGate>
+        );
+      case 'inventory':
+        return (
+          <FeatureGate
+            feature="inventory_management"
+            merchantId={merchantData?.id || 'demo'}
+            merchantData={merchantData}
+          >
+            <InventoryScreen
+              onBack={() => setCurrentScreen('pos')}
+              merchantData={merchantData}
+            />
+          </FeatureGate>
+        );
+      case 'bulk':
+        return (
+          <FeatureGate
+            feature="bulk_operations"
+            merchantId={merchantData?.id || 'demo'}
+            merchantData={merchantData}
+          >
+            <BulkOperationsScreen
+              onBack={() => setCurrentScreen('pos')}
+              merchantData={merchantData}
+            />
+          </FeatureGate>
+        );
+      case 'subscription':
+        return (
+          <SubscriptionScreen
+            onBack={() => setCurrentScreen('pos')}
+            merchantData={merchantData}
           />
-          Learn
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/window.svg"
-            alt="Window icon"
-            width={16}
-            height={16}
-          />
-          Examples
-        </a>
-        <a
-          className="flex items-center gap-2 hover:underline hover:underline-offset-4"
-          href="https://nextjs.org?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Image
-            aria-hidden
-            src="/globe.svg"
-            alt="Globe icon"
-            width={16}
-            height={16}
-          />
-          Go to nextjs.org →
-        </a>
-      </footer>
+        );
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-white">
+      {renderCurrentScreen()}
     </div>
   );
 }
